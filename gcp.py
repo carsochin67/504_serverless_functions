@@ -1,12 +1,11 @@
-import json
+import requests, json
 import functions_framework
-
 @functions_framework.http
 def hello_http(request):
     """HTTP Cloud Function.
     Args:
         request (flask.Request): The request object.
-        <http://flask.pocoo.org/docs/1.0/api/#flask.Request>
+        <https://serverlessfunctions-1015529590183.europe-west1.run.app>
     Returns:
         A response string.
     """
