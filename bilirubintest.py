@@ -3,7 +3,7 @@ import requests
 url = "https://python-1015529590183.europe-west1.run.app"   # e.g. https://abc123-europe-west1.a.run.app
 
 body = {
-    "bilirubin": 1
+    "bilirubin": 10
 }
 
 response = requests.post(url, json=body)
