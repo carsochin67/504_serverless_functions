@@ -1,33 +1,58 @@
-import requests, json
+import json
 import functions_framework
+
+# Accept these aliases from JSON body or query string
+_PARAM_ALIASES = ("bilirubin", "total_bilirubin", "tb")
+
 @functions_framework.http
 def hello_http(request):
     """HTTP Cloud Function.
-    Args:
-        request (flask.Request): The request object.
-        <https://flask.palletsprojects.com/en/1.1.x/api/#incoming-request-data>
-    Returns:
-        The response text, or any set of values that can be turned into a
-        Response object using `make_response`
-        <https://flask.palletsprojects.com/en/1.1.x/api/#flask.make_response>.
+    Accepts bilirubin as JSON or query param using any of:
+      - bilirubin
+      - total_bilirubin
+      - tb
+    Returns JSON with value and interpretation (threshold: ≥ 5 = normal).
     """
-    request_json = request.get_json(silent=True)
-    request_args = request.args
+    data = request.get_json(silent=True) or {}
+    args = request.args or {}
 
-    if request_json and 'total_bilirubin' in request_json:
-        name = request_json['total_bilirubin']
-    elif request_args and 'total_bilirubin' in request_args:
-        name = request_args['total_bilirubin']
-    else:
-        total_bilirubin = 'please enter a value'
-        
-    total_bilirubin = total_bilirubin.astype(int)
+    # Read first present alias from JSON, then query
+    raw = None
+    for key in _PARAM_ALIASES:
+        if key in data:
+            raw = data[key]
+            used_key = key
+            break
+    if raw is None:
+        for key in _PARAM_ALIASES:
+            if key in args:
+                raw = args[key]
+                used_key = key
+                break
 
-    if total_bilirubin >= 5:
-        total_bilirubin_value = 'normal'
-    else:
-        total_bilirubin_value = 'abnormal or cannot process'
+    # Default if nothing provided (keep your earlier behavior)
+    if raw is None:
+        raw = 5
+        used_key = "bilirubin"
 
-    response_string = f'bilirubin value entered: {total_bilirubin}. Interpretation: {total_bilirubin_value}'
-   
-    return print("Bilirubin vlaue entered interpretation: {}".format (total_bilirubin_value))
+    # Convert / validate
+    try:
+        tb_val = float(raw)
+    except (TypeError, ValueError):
+        return (
+            json.dumps({"error": f"'{used_key}' must be a number."}),
+            400,
+            {"Content-Type": "application/json"},
+        )
+
+    # Classification (adjust threshold as needed)
+    status = "normal" if tb_val >= 5 else "abnormal"
+    category = "Normal (≥ 5)" if status == "normal" else "Below normal threshold (< 5)"
+
+    payload = {
+        "input_key_used": used_key,
+        "bilirubin": tb_val,
+        "status": status,
+        "category": category,
+    }
+    return json.dumps(payload), 200, {"Content-Type": "application/json"}
